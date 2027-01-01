@@ -9,7 +9,7 @@
 - Kaydetmek yayınlamak değildir. Kaydedilmiş taslak yalnız yetkili önizlemede görünür; yayın sonrasında taslağı düzenlemek ziyaretçinin son yayınını değiştirmez.
 - İsteğe bağlı ortak numarayı PO elle girer. NULL kayıt numarasız görünür. Taslak ve yayın ayrı numara saklar.
 - TR/EN ortak kapak tek başına taslak olarak kaydedilebilir. Metinler hazırsa kapaksız yayın yer tutucuyla görünür. Kapak kimliği taslak ve yayın revision’ında ayrı tutulur. [Kapak kullanım kılavuzu](ADMIN_GUIDE.md#ayın-kitabı-kapağı)
-- Güncel ay `Europe/Istanbul` ile seçilir. O ayın yayını yoksa açıklanmamış, bağlantısız görünüm kullanılır; önceki kitap güncel yerine gösterilmez ve gelecek ayın yayını erken görünmez. Tam gece yarısı/yıl geçişi kabulü ayrı iştir.
+- Güncel ay `Europe/Istanbul` ile seçilir. O ayın yayını yoksa açıklanmamış, bağlantısız görünüm kullanılır; önceki kitap güncel yerine gösterilmez ve gelecek ayın yayını erken görünmez. Gece yarısı ve yıl geçişi 1 Ocak 2027’de yerelde doğrulandı ([month-boundary.spec.ts](../apps/web/e2e/month-boundary.spec.ts)). Netlify/CDN kabulü açık.
 
 ## Mimari ve ödünleşimler
 
@@ -39,4 +39,4 @@ Ayrıntılı test ortamı, inceleme bulguları ve kullanım: [yayın teslimi](MO
 
 ## Sonraki işler
 
-Gerçek PO içeriği ve işletim hesabı, canlı hizmet doğrulaması, tam ay/yıl geçişi, gerçek kapak, numara otomasyonu, kitap seçimi/tekrar atama, mail/ziyaretçi formları ve kalan tasarım çalışmaları açık. Elle numara girişi uygulandı; yeni PO kararı gerekmedi. Kişisel adresli yerel karar/oturum belgeleri ve paylaşım PDF'si paylaşılabilir kapsamın dışındadır; bu özet onlara bağımlı bağlantı içermez.
+Gerçek PO içeriği ve işletim hesabı, canlı hizmet doğrulaması (ay/yıl geçişinde CDN yenilenmesi dahil), gerçek kapak, numara otomasyonu, kitap seçimi/tekrar atama, mail/ziyaretçi formları ve kalan tasarım çalışmaları açık. Elle numara girişi uygulandı; yeni PO kararı gerekmedi. Kişisel adresli yerel karar/oturum belgeleri ve paylaşım PDF'si paylaşılabilir kapsamın dışındadır; bu özet onlara bağımlı bağlantı içermez.
