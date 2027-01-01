@@ -1,5 +1,7 @@
 # LOCAL. Kitap Kulübü
 
+Ayın Kitabı editöründe iki dil için ortak kapak seçme, önizleme, taslak kaydetme ve ayrı yayına alma akışı bulunur. Kapaklı sürümü çalıştırmadan önce hedef DB’ye [0003 migration’ını](apps/web/drizzle/0003_monthly_read_cover.sql) uygulayın. `R2_BUCKET`, `R2_ENDPOINT`, `R2_ACCESS_KEY_ID` ve `R2_SECRET_ACCESS_KEY` sunucu ortamında tanımlanır. [PO kullanım kılavuzu](docs/ADMIN_GUIDE.md#ayın-kitabı-kapağı)
+
 LOCAL. tek bir Next.js uygulaması olarak `apps/web` içinde çalışır. Ortak admin girişi, PostgreSQL’de TR/EN Ayın Kitabı taslağı, özel önizleme ve ayrı yayınlama var. Ana sayfa yalnız yayımlanmış snapshot'ı gösterir; sonraki taslak kayıtları ziyaretçinin son yayınını değiştirmez. Admin kurulumu [ilk teslim kılavuzunda](docs/ADMIN_FIRST_DELIVERY.md), yayın kullanımı ve gerçek test sonuçları [yayın tesliminde](docs/MONTHLY_READ_PUBLISHING_DELIVERY.md). Gerçek abonelik/e-posta ve canlı hizmet kabulü sonraki işlerdir.
 
 ## Çalıştırma

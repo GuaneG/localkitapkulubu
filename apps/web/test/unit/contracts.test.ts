@@ -13,6 +13,21 @@ test("draft accepts incomplete translations but rejects invalid month/version or
   assert.throws(() => parseDraftInput({ ...input, titleTr: "a".repeat(301) }));
 });
 
+test("draft cover ids are optional UUIDs and null clears the saved cover", async () => {
+  const { parseDraftInput } = await import("../../src/server/monthly-read/contracts.ts");
+  const textFields = { titleTr: "", titleEn: "", author: "", bandTr: "", bandEn: "" };
+  const coverOnly = { ...textFields, expectedVersion: null, coverId: "2c896abe-2051-4e41-9eca-5f31672823c6" };
+
+  assert.equal(parseDraftInput(coverOnly).coverId, coverOnly.coverId);
+  assert.deepEqual(parseDraftInput({ ...textFields, expectedVersion: 1, readingNumber: null }), { ...textFields, expectedVersion: 1, readingNumber: null });
+  assert.equal(parseDraftInput({ ...coverOnly, expectedVersion: 1, coverId: null }).coverId, null);
+  for (const coverId of ["cover-1", 42]) {
+    assert.throws(() => parseDraftInput({ ...coverOnly, coverId }), { status: 400 });
+  }
+  assert.equal(parseDraftInput({ ...coverOnly, coverId: "2C896ABE-2051-4E41-9ECA-5F31672823C6" }).coverId, coverOnly.coverId);
+  assert.throws(() => parseDraftInput({ ...textFields, expectedVersion: null, coverId: null }), { status: 422 });
+});
+
 test("publication requires trimmed, non-empty fields while drafts remain editable", async () => {
   const { isEmptyDraft, publicationIssues, parseDraftInput, parsePublishInput } = await import("../../src/server/monthly-read/contracts.ts");
   const draft = { expectedVersion: null, titleTr: "", titleEn: "  ", author: "", bandTr: "Taslak", bandEn: "" };
@@ -50,7 +65,7 @@ test("reading number is an optional positive PostgreSQL integer with preserve an
   const deferredEmptyUpdate = { ...textFields, expectedVersion: 1 };
   assert.deepEqual(parseDraftInput(deferredEmptyUpdate), deferredEmptyUpdate, "omitted number on update must be resolved against the locked row");
   assert.throws(() => parseDraftInput({ ...textFields, expectedVersion: null }), { status: 422 });
-  assert.throws(() => parseDraftInput({ ...textFields, expectedVersion: 1, readingNumber: null }), { status: 422 });
+  assert.deepEqual(parseDraftInput({ ...textFields, expectedVersion: 1, readingNumber: null }), { ...textFields, expectedVersion: 1, readingNumber: null });
   assert.deepEqual(publicationIssues(textFields), ["titleTr", "titleEn", "author", "bandTr", "bandEn"]);
 });
 

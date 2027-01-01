@@ -59,6 +59,13 @@
 .previewArea > .button { margin-top: 16px; }
 .previewArea section { max-width: 100%; }
 .caption { font-size: 13px; color: #594f55; overflow-wrap: anywhere; }
+.coverField { min-width: 0; border: 0; border-top: 1px solid #bcaeb6; padding: 12px 0 0; margin: 0 0 22px; }
+.coverField legend { padding: 0 8px 0 0; font-weight: 400; }
+.coverDrop { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; border: 1px dashed #89667c; padding: 12px; }
+.coverDrop span { flex: 1 1 160px; min-width: 0; overflow-wrap: anywhere; }
+.coverDrop input[hidden] { display: none; }
+.coverDrop button { flex: 0 0 auto; }
+.coverField > progress { display: block; width: 100%; margin: 8px 0; accent-color: #89667c; }
 .expanded { grid-template-columns: minmax(0, 1fr); }
 .editorFooter { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; border-top: 1px solid #bcaeb6; padding-top: 20px; margin-top: 28px; }
 .editorFooter .actions { margin-top: 0; }

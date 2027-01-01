@@ -9,6 +9,7 @@ import { AdminField } from "./components/admin-field";
 import { AdminNotice } from "./components/admin-notice";
 import { AdminTabs } from "./components/admin-tabs";
 import { DraftStatus } from "./components/draft-status";
+import { CoverUploadField } from "./cover-upload-field";
 import { periodLabel, previewRead, savedAt } from "./presentation";
 import { navigateAdmin, signOutAdmin } from "./client-actions";
 import styles from "./admin.module.css";
@@ -33,6 +34,9 @@ export function DraftEditor({ period, initial, initialSummaries, listError }: { 
   const ready = useSyncExternalStore(subscribeReady, clientReady, serverReady);
   const [saved, setSaved] = useState(initial), [value, setValue] = useState(() => fields(initial));
   const [readingNumber, setReadingNumber] = useState(() => numberText(initial));
+  const [coverId, setCoverId] = useState<string | null>(() => initial?.coverId ?? null);
+  const [coverPending, setCoverPending] = useState(false);
+  const [localCoverPreview, setLocalCoverPreview] = useState<string | null>(null);
   const [summaries, setSummaries] = useState(initialSummaries);
   const [selectedMonth, setSelectedMonth] = useState(period);
   const [locale, setLocale] = useState<Locale>("tr"), [view, setView] = useState<View>("live");
@@ -40,7 +44,7 @@ export function DraftEditor({ period, initial, initialSummaries, listError }: { 
   const [busy, setBusy] = useState(false), [message, setMessage] = useState(""), [error, setError] = useState("");
   const [latest, setLatest] = useState<AdminDraft | null>(null);
   const skipWarning = useRef(false), sending = useRef(false), monthRef = useRef<HTMLInputElement>(null);
-  const dirty = JSON.stringify(value) !== JSON.stringify(fields(saved)) || readingNumber !== numberText(saved);
+  const dirty = JSON.stringify(value) !== JSON.stringify(fields(saved)) || readingNumber !== numberText(saved) || coverPending || coverId !== (saved?.coverId ?? null);
   useEffect(() => {
     const warn = (event: BeforeUnloadEvent) => { if (dirty && !skipWarning.current) { event.preventDefault(); event.returnValue = ""; } };
     window.addEventListener("beforeunload", warn);
@@ -54,6 +58,7 @@ export function DraftEditor({ period, initial, initialSummaries, listError }: { 
   function change(key: keyof DraftTextFields, next: string) { setValue((old) => ({ ...old, [key]: next })); setView("live"); setMessage(""); }
   function remember(draft: AdminDraft) {
     setSaved(draft); setValue(fields(draft)); setReadingNumber(numberText(draft));
+    setCoverId(draft.coverId ?? null);
     setSummaries((old) => [summary(draft), ...old.filter((row) => row.period !== draft.period)].sort((a, b) => b.period.localeCompare(a.period)));
   }
   async function save() {
@@ -62,17 +67,23 @@ export function DraftEditor({ period, initial, initialSummaries, listError }: { 
     let payload: DraftFields;
     try { payload = { ...value, readingNumber: formNumber(readingNumber) }; }
     catch { setError("Okuma numarası 1 ile 2147483647 arasında bir tam sayı olmalıdır. Alanı boş bırakabilirsiniz."); return; }
-    if (isEmptyDraft(payload)) { setError("Taslağı kaydetmek için okuma numarası, kitap adı, yazar veya şerit alanlarından en az birini doldurun."); return; }
+    if (coverPending) { setError("Kapak yüklemesini tamamlayın veya iptal edin. Sonra taslağı kaydedebilirsiniz."); return; }
+    const completePayload = { ...payload, coverId };
+    if (isEmptyDraft(completePayload)) { setError("Taslağı kaydetmek için en az bir içerik ekleyin: kapak, okuma numarası, kitap adı, yazar veya şerit metni."); return; }
     sending.current = true; setBusy(true); setLatest(null);
     try {
-      const response = await fetch(`/api/admin/ayin-kitabi/${period}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...payload, expectedVersion: saved?.version ?? null }) });
+      const response = await fetch(`/api/admin/ayin-kitabi/${period}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...completePayload, expectedVersion: saved?.version ?? null }) });
       if (response.ok) { remember(await response.json()); setMessage("Taslak kaydedildi. Yayındaki içerik değişmedi."); }
       else if (response.status === 401) setError("Oturumunuz sona erdi. Ayrı sekmede yeniden giriş yapın. Metniniz korundu.");
       else if (response.status === 409) {
         setError("Taslak başka bir oturumda kaydedildi veya değişti. Metniniz korundu.");
         const current = await fetch(`/api/admin/ayin-kitabi/${period}`, { cache: "no-store" });
         if (current.ok) setLatest(await current.json());
-      } else if (response.status === 422) setError("Taslağı kaydetmek için en az bir içerik alanını doldurun. Metniniz korundu.");
+      } else if (response.status === 422 || response.status === 403) {
+        const failure = await response.json().catch(() => null);
+        const detail = typeof failure?.message === "string" ? failure.message : "Taslak kaydedilemedi.";
+        setError(`${detail} Formunuz korundu.`);
+      }
       else setError("Taslak kaydedilemedi. Alan uzunluklarını ve bağlantınızı kontrol edin. Metniniz korundu.");
     } catch { setError("Sunucuya ulaşılamadı. Metniniz korundu; yeniden deneyin."); }
     finally { sending.current = false; setBusy(false); }
@@ -85,7 +96,7 @@ export function DraftEditor({ period, initial, initialSummaries, listError }: { 
   }
   let liveNumber: number | null = null;
   try { liveNumber = formNumber(readingNumber); } catch { /* Invalid input is never rendered as a published number. */ }
-  const source = view === "live" ? { ...value, readingNumber: liveNumber } : view === "saved" ? saved : saved?.published;
+  const source = view === "live" ? { ...value, readingNumber: liveNumber, coverId } : view === "saved" ? saved : saved?.published;
   const preview = source ? previewRead(source, period, locale) : null;
   const previewCaption = view === "live" ? dirty ? "Henüz kaydedilmedi" : saved ? "Son kayıtla aynı" : "Henüz kayıt yok" : view === "saved" ? saved ? `Son kayıt: ${savedAt(saved.updatedAt)}` : "Bu ay için henüz kaydedilmiş taslak yok." : saved?.published ? `Bu aya ait yayın: ${savedAt(saved.published.publishedAt)}` : "Bu ay henüz yayınlanmadı.";
   return <div className={styles.editor} data-saved-version={saved?.version ?? ""}>
@@ -115,6 +126,7 @@ export function DraftEditor({ period, initial, initialSummaries, listError }: { 
             <fieldset disabled={busy || !ready}>
               <AdminField id="reading-number" label="Okuma numarası" type="number" inputMode="numeric" min={1} max={2147483647} step={1} aria-describedby="reading-number-help" value={readingNumber} onChange={(event) => { setReadingNumber(event.target.value); setView("live"); setMessage(""); }} />
               <p id="reading-number-help" className={styles.caption}>İsteğe bağlı. Yalnız numarayı yazın (ör. 38). Boş bırakırsanız başlık numarasız görünür.</p>
+              <CoverUploadField period={period} coverId={coverId} savedVersion={saved?.version ?? null} disabled={busy || !ready} onCoverChange={(id) => { setCoverId(id); setView("live"); setMessage(""); }} onPendingChange={setCoverPending} onPreviewChange={setLocalCoverPreview} />
               <AdminField id="author" label={names.author} value={value.author} maxLength={300} onChange={(event) => change("author", event.target.value)} />
               <AdminTabs id="language" label="İçerik dili" items={languages} value={locale} onChange={setLocale} />
               {languages.map((language) => <section key={language.value} role="tabpanel" id={`language-${language.value}-panel`} aria-labelledby={`language-${language.value}-tab`} hidden={locale !== language.value}>
@@ -127,7 +139,7 @@ export function DraftEditor({ period, initial, initialSummaries, listError }: { 
             <AdminTabs id="preview" label="Önizleme kaynağı" items={views} value={view} onChange={setView} />
             <p className={styles.caption}>{locale === "tr" ? "Türkçe" : "İngilizce"} · {previewCaption}</p>
             {views.map((item) => <div key={item.value} role="tabpanel" id={`preview-${item.value}-panel`} aria-labelledby={`preview-${item.value}-tab`} hidden={view !== item.value}>
-              {view === item.value && (preview ? <MonthlyReadBand locale={locale} read={preview} /> : <AdminNotice>{previewCaption}</AdminNotice>)}
+              {view === item.value && (preview ? <MonthlyReadBand locale={locale} read={preview} localCoverPreview={view === "live" ? localCoverPreview : null} /> : <AdminNotice>{previewCaption}</AdminNotice>)}
             </div>)}
             <AdminButton onClick={() => setExpanded((old) => !old)}>{expanded ? "Düzenlemeye dön" : "Önizlemeyi büyüt"}</AdminButton>
             <p className={styles.caption}>Yerleşim önizlemesi bu alana sığdırılmıştır. Kaydetmek veya yayınlamak değildir.</p>
@@ -135,7 +147,7 @@ export function DraftEditor({ period, initial, initialSummaries, listError }: { 
         </div>
         <div className={styles.editorFooter}>
           <div><div className={styles.actions}>
-            <AdminButton form="draft-form" type="submit" variant="primary" disabled={busy || !ready}>{busy ? "Kaydediliyor…" : "Taslağı kaydet"}</AdminButton>
+            <AdminButton form="draft-form" type="submit" variant="primary" disabled={busy || coverPending || !ready}>{busy ? "Kaydediliyor…" : "Taslağı kaydet"}</AdminButton>
             <AdminButton disabled={busy || !saved || dirty} aria-describedby="preview-help" onClick={() => leave(`/admin/ayin-kitabi/onizleme?ay=${period}&dil=${locale}`)}>Yayın öncesi son kontrol</AdminButton>
           </div><p id="preview-help" className={styles.caption}>{dirty || !saved ? "Son kontrolden önce taslağı kaydedin. Kaydetmek, yayındaki içeriği değiştirmez." : "Son kontrol yalnız kaydedilmiş sürümü gösterir."}</p></div>
           <div><DraftStatus draft={saved ? summary(saved) : null} /><p>{saved?.publication ? saved.publication.sourceVersion === saved.version ? "Bu kaydedilmiş taslak yayınlanmış durumda." : "Son kaydettiğiniz değişiklikler henüz yayınlanmadı." : "Bu ay henüz yayınlanmadı."}</p><p className={styles.caption}>Ana sayfa İstanbul saatine göre güncel ayı gösterir. Diğer ayların yayınları bu ayın ana şeridini değiştirmez.</p></div>

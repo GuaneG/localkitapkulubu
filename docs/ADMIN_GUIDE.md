@@ -1,5 +1,14 @@
 # Admin kullanım ve tasarım kılavuzu
 
+## Ayın Kitabı kapağı
+
+1. Ayı açın ve **Kitap kapağı** alanından bir JPEG, PNG veya WebP seçin. Masaüstünde dosyayı alana sürükleyebilirsiniz. Dosya en fazla 10 MB ve 20 megapiksel olabilir. Tek kapak Türkçe ve İngilizce için kullanılır.
+2. **Anlık önizleme** seçtiğiniz kapağı gerçek şeritte gösterir. Yükleme göstergesinden sonra “Kapak hazırlanıyor” ve “Kapak hazır” mesajları görünür. Geçici hatada **Yeniden dene** aynı yüklemeyle devam eder. **Yüklemeden vazgeç** daha önceki seçime döner. **Kapağı değiştir** ve **Kapağı kaldır** aynı alandadır.
+3. **Taslağı kaydet** kapağı saklar. Önce yalnız kapağı kaydedip metinleri sonra tamamlayabilirsiniz. **Son kayıt** son saklanan kapağı, **Bu ayın yayını** ziyaretçinin gördüğü yayını gösterir. Taslak yeniden açıldığında kapak gelir.
+4. **Yayın öncesi son kontrol** kaydedilmiş kapağı ve metinleri gösterir. İki dil için beş zorunlu metin hazırsa **Yayınla** işlemini kullanın. Kapak boşsa yer tutucu görünür. Kaldırmayı ziyaretçilere yansıtmak için kapaksız taslağı kaydedip yeniden yayınlayın.
+
+Kapak alanı ortak admin stilleri, `AdminButton` ve `AdminNotice` ile çalışır. `MonthlyReadCover` ve `MonthlyReadBand` aynı kapak sunumunu editör ve ziyaretçi şeridine verir. Geçmiş okumalar rafı da yayın kapağını kullanır. 2:3 kitap yüzü içinde görsel oranı korunur.
+
 17 Kasım 2026. **Kullanıcı tarafından onaylanan ve uygulanan standart:** giriş sonrası ana menü ve görsel Ayın Kitabı editörü, sonraki bütün admin özelliklerinin tasarım ve etkileşim referansıdır. Yerel doğrulama ile Netlify/Neon deneme ortamı doğrulaması ayrı tutulur. Bu teslimde deploy yapılmaz.
 
 ## PO için kullanım
@@ -8,10 +17,10 @@
 2. **Kayıtlı taslaklar** listesinden ayı açın veya **Yeni ay** ile okuma ayını seçip **Ayı aç** deyin. Ay seçmek veritabanına kayıt eklemez. Ay başına tek taslak vardır.
 3. Sekmelerin dışındaki ortak **Okuma numarası** alanına yalnız sayıyı (örneğin `38`) yazın; `#` yazmayın. Alan isteğe bağlıdır: boş bırakınca numarasız başlık, 38 yazınca iki dilde de `Read of the month #38` görünür. Pozitif tam sayı gerekir (1–2147483647); otomatik artmaz. İlk gerçek taslağa 38’i PO girecek. Ortak yazar alanını ve **Türkçe / İngilizce** sekmelerindeki etiketli kitap adı/şerit alanlarını doldurun. Dil sekmesi değişince metniniz korunur; admin arayüzü Türkçe kalır.
 4. **Anlık önizleme** formdaki yazıyı hemen gösterir. **Son kayıt** veritabanından yüklenmiş/son kaydedilmiş taslağı, **Bu ayın yayını** o ayın yayınlanmış değişmez kopyasını gösterir. Bu üç kaynak birbirinden ayrıdır. **Önizlemeyi büyüt** alanları kapatır, metni silmez.
-5. **Taslağı kaydet** yalnız taslağı yazar. Okuma numarası boş ve beş metin alanının tamamı boş veya yalnız boşluksa form anlaşılır mesaj verir; sunucu da kaydı 422 ile reddeder. Geçerli yalnız numara veya kısmi TR/EN metin kaydedilebilir; yayın için beş zorunlu metnin tamamı gerekir. Önceden oluşmuş boş taslaklar listede **Boş taslak** olarak açılıp düzenlenebilir; otomatik silinmez.
+5. **Taslağı kaydet** yalnız taslağı yazar. Kapak, okuma numarası ve beş metin alanının tamamı boşsa sunucu kaydı `422` ile reddeder. Yalnız geçerli kapak, yalnız numara veya kısmi TR/EN metin taslak için yeterlidir. Yayın için beş zorunlu metnin tamamı gerekir. Önceden oluşmuş boş kayıtlar listede **Boş taslak** olarak açılıp düzenlenebilir.
 6. **Yayın öncesi son kontrol** yalnız kaydedilmiş sürümü açar. Kaydedilmemiş değişiklik varsa önce kaydetmeniz istenir. TR/EN zorunlu alanları tamamlanınca bu ayrı ekrandaki **Yayınla** işlemi kullanılabilir. Taslak kaydetmek yayınlamak değildir.
 
-Ziyaretçi iki dilde son yayınlanmış içeriği ve o yayının okuma numarasını görür. 38 yayındayken 39’u taslak kaydetmek yayındaki 38’i değiştirmez. Anlık önizleme yazarken 39’u, son kontrol kaydedilmiş 39’u, **Bu ayın yayını** hâlâ 38’i gösterir. Numara boşaltılıp kaydedilebilir; ziyaretçinin numarası ancak ayrı yayın onayından sonra kalkar. Ana sayfa İstanbul saatine göre güncel ayı seçer; başka ayın yayını güncel ayın şeridini değiştirmez. Kapak yer tutucusu korunur.
+Ziyaretçi iki dilde son yayınlanmış metni, okuma numarasını ve kapağı görür. 38 yayındayken 39’u taslak kaydetmek yayındaki 38’i değiştirmez. Anlık önizleme yazarken 39’u, son kontrol kaydedilmiş 39’u, **Bu ayın yayını** hâlâ 38’i gösterir. Numara veya kapak kaldırıldığında değişiklik ayrı yayın onayıyla ziyaretçiye yansır. Ana sayfa İstanbul saatine göre güncel ayı seçer. Yayımlanmış kapaksız kayıtlarda yer tutucu görünür.
 
 Ay/listeden başka kayda, ana menüye veya çıkışa geçerken kaydedilmemiş değişiklikler için uyarı çıkar. Tarayıcı kapatma/yenilemede yerel tarayıcı uyarısı kullanılır. Metin localStorage’a veya URL’ye yazılmaz. Oturum sona ererse form korunur; ayrı sekmede giriş yapıp yeniden kaydetmek mümkündür. Çakışmada form korunur, son kayıt ayrı gösterilir; üzerine almak için **Son kaydı yükle** onayı gerekir.
 

@@ -142,7 +142,7 @@ test("PostgreSQL publishes immutable revisions and keeps one period pointer", { 
     assert.equal(second.version, 2);
     assert.equal(second.publication?.revisionId, receiptA.revisionId);
     assert.deepEqual(await readPublishedRevision(db, receiptA.revisionId), {
-      id: receiptA.revisionId, period: "2026-11", sourceVersion: 1,
+      id: receiptA.revisionId, period: "2026-11", sourceVersion: 1, coverId: null,
       titleTr: "Kitap A", titleEn: "Book A", author: "Yazar A", bandTr: "Şerit A", bandEn: "Band A",
       readingNumber: 38, publishedAt: receiptA.publishedAt,
     });
@@ -257,5 +257,100 @@ test("PostgreSQL serializes save and publish according to the locked draft row",
     assert.equal(rejected.status === "rejected" && rejected.reason.status, 409);
     assert.equal(saveFirst.saved?.version, 2);
     assert.equal(saveFirst.refs.length, 0);
+  } finally { await pool.end(); }
+});
+
+test("PostgreSQL binds ready covers to one period, preserves old-client omissions and snapshots only verified covers", { skip: !process.env.TEST_DATABASE_URL }, async () => {
+  testDatabaseUrl();
+  const { Pool } = await import("pg");
+  const { drizzle } = await import("drizzle-orm/node-postgres");
+  const { migrateDatabase } = await import("../../src/server/db/migrate.ts");
+  const { saveDraft, readDraft, publishDraft, readPublishedRevision } = await import("../../src/server/monthly-read/repository.ts");
+  const { createCoverUpload, claimCoverProcessing, completeCoverUpload, failCoverProcessing, listRetirableCoverIds, tombstoneUnreferencedCover, listCoverTombstones, markCoverDeleted } = await import("../../src/server/monthly-read/cover-repository.ts");
+  const pool = new Pool({ connectionString: process.env.TEST_DATABASE_URL, max: 8 });
+  const db = drizzle(pool);
+  const adminId = "cover-test-admin";
+  const period = "2026-11";
+  async function readyCover() {
+    const slot = await createCoverUpload(db, { period, adminId, contentType: "image/png", byteLength: 512 });
+    const leaseToken = crypto.randomUUID();
+    const claim = await claimCoverProcessing(db, { coverId: slot.coverId, period, adminId, leaseToken });
+    assert.equal(claim.status, "claimed");
+    if (claim.status !== "claimed") throw new Error("Expected an unprocessed slot");
+    assert.equal(await completeCoverUpload(db, { coverId: slot.coverId, period, adminId, leaseToken }), true);
+    return slot.coverId;
+  }
+  try {
+    await migrateDatabase(db);
+    await pool.query("TRUNCATE monthly_read_publication, monthly_read_revision, monthly_read_draft, monthly_read_cover, book, site_admin, auth_user CASCADE");
+    await pool.query("INSERT INTO auth_user (id, name, email) VALUES ($1, 'Cover test admin', 'cover-test@example.invalid')", [adminId]);
+    await pool.query('INSERT INTO site_admin (singleton, "userId") VALUES (1, $1)', [adminId]);
+    const coverA = await readyCover();
+    const coverB = await readyCover();
+    const coverOnly = await saveDraft(db, period, { expectedVersion: null, titleTr: "", titleEn: "", author: "", bandTr: "", bandEn: "", coverId: coverA }, adminId);
+    assert.equal(coverOnly.coverId, coverA);
+    const oldClient = await saveDraft(db, period, { expectedVersion: coverOnly.version, titleTr: "", titleEn: "", author: "", bandTr: "", bandEn: "", readingNumber: null }, adminId);
+    assert.equal(oldClient.coverId, coverA, "an old request that omits coverId keeps the saved cover");
+    await assert.rejects(publishDraft(db, period, { expectedVersion: oldClient.version }, coverA), { status: 422 });
+
+    const completeFields = { titleTr: "Kitap A", titleEn: "Book A", author: "Yazar", bandTr: "Şerit", bandEn: "Band" };
+    const textA = await saveDraft(db, period, { ...completeFields, expectedVersion: oldClient.version }, adminId);
+    const receiptA = await publishDraft(db, period, { expectedVersion: textA.version }, coverA);
+    assert.equal((await readPublishedRevision(db, receiptA.revisionId))?.coverId, coverA);
+    assert.deepEqual(await publishDraft(db, period, { expectedVersion: textA.version }), receiptA, "same-version retries return the existing receipt without rechecking R2");
+
+    const draftB = await saveDraft(db, period, { ...completeFields, expectedVersion: textA.version, coverId: coverB }, adminId);
+    await assert.rejects(publishDraft(db, period, { expectedVersion: draftB.version }), { status: 503 });
+    assert.equal((await readDraft(db, period))?.publication?.revisionId, receiptA.revisionId, "an unverified replacement leaves A published");
+    const receiptB = await publishDraft(db, period, { expectedVersion: draftB.version }, coverB);
+    assert.equal((await readPublishedRevision(db, receiptB.revisionId))?.coverId, coverB);
+    assert.equal((await readPublishedRevision(db, receiptA.revisionId))?.coverId, coverA, "the historical snapshot keeps A");
+
+    const oldDate = new Date(Date.now() - 8 * 24 * 60 * 60 * 1000);
+    await pool.query("UPDATE monthly_read_cover SET created_at = $1 WHERE id = $2", [oldDate, coverA]);
+    assert.equal((await listRetirableCoverIds(db, { before: new Date(), limit: 20 })).includes(coverA), false, "draft and revision references prevent cleanup");
+    assert.equal(await tombstoneUnreferencedCover(db, { coverId: coverA, before: new Date() }), false);
+    await pool.query("UPDATE monthly_read_cover SET created_at = $1 WHERE id = $2", [oldDate, coverB]);
+    await pool.query("UPDATE monthly_read_draft SET cover_id = NULL WHERE period = $1", ["2026-11-01"]);
+    const retired = await listRetirableCoverIds(db, { before: new Date(), limit: 20 });
+    assert.ok(!retired.includes(coverB), "a historical or active revision keeps the cover eligible for reads");
+    assert.equal(await tombstoneUnreferencedCover(db, { coverId: coverB, before: new Date() }), false, "revision references prevent cleanup after the row lock");
+    const unreferenced = await readyCover();
+    await pool.query("UPDATE monthly_read_cover SET created_at = $1 WHERE id = $2", [oldDate, unreferenced]);
+    assert.equal(await tombstoneUnreferencedCover(db, { coverId: unreferenced, before: new Date() }), true);
+    assert.deepEqual(await listCoverTombstones(db, { limit: 20 }), [{ coverId: unreferenced, status: "deleting" }]);
+    assert.equal(await markCoverDeleted(db, { coverId: unreferenced }), true);
+    assert.deepEqual(await listCoverTombstones(db, { limit: 20 }), [{ coverId: unreferenced, status: "deleted" }], "deleted tombstones remain visible for late object reconciliation");
+
+    const candidate = await readyCover();
+    const blocker = await pool.connect();
+    try {
+      await blocker.query("BEGIN");
+      await blocker.query("SELECT id FROM monthly_read_cover WHERE id = $1 FOR UPDATE", [candidate]);
+      await blocker.query("UPDATE monthly_read_draft SET cover_id = $1 WHERE period = $2", [candidate, "2026-11-01"]);
+      const concurrentCleanup = tombstoneUnreferencedCover(db, { coverId: candidate, before: new Date(Date.now() + 1000) });
+      await blocker.query("COMMIT");
+      assert.equal(await concurrentCleanup, false, "cleanup rechecks a draft reference after it acquires the cover lock");
+    } finally {
+      await blocker.query("ROLLBACK").catch(() => {});
+      blocker.release();
+    }
+
+    const reserve = () => createCoverUpload(db, { period, adminId, contentType: "image/png", byteLength: 512 });
+    const [one, two] = await Promise.all([reserve(), reserve()]);
+    const firstClaim = { coverId: one.coverId, period, adminId, leaseToken: crypto.randomUUID() };
+    const secondClaim = { coverId: two.coverId, period, adminId, leaseToken: crypto.randomUUID() };
+    assert.equal((await claimCoverProcessing(db, firstClaim)).status, "claimed");
+    await assert.rejects(claimCoverProcessing(db, secondClaim), { status: 429 });
+    await failCoverProcessing(db, { ...firstClaim, rejected: false });
+    assert.equal(await completeCoverUpload(db, firstClaim), false, "a released processing lease cannot finalize a cover");
+    assert.equal((await claimCoverProcessing(db, secondClaim)).status, "claimed");
+    assert.equal(await completeCoverUpload(db, secondClaim), true);
+    assert.equal((await claimCoverProcessing(db, secondClaim)).status, "ready", "finalization is idempotent");
+
+    const { rows: [recent] } = await pool.query<{ count: number }>("SELECT count(*)::int AS count FROM monthly_read_cover WHERE created_at >= now() - interval '15 minutes'");
+    const results = await Promise.allSettled(Array.from({ length: 12 }, reserve));
+    assert.equal(results.filter((result) => result.status === "fulfilled").length, 10 - recent.count);
+    for (const result of results) if (result.status === "rejected") assert.equal(result.reason.status, 429);
   } finally { await pool.end(); }
 });

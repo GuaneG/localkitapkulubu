@@ -7,7 +7,8 @@
 - Tek ortak, tam yetkili admin hesabı; public kayıt, ziyaretçi hesabı ve parola kurtarma bu kapsamda yok. Gerçek hesap adresi/parolası yalnız özel ortam ayarlarında tutulur.
 - Ay başına tek taslak; eksik TR/EN çeviriler taslak olarak kaydedilebilir. Yayın için iki dilde kitap adı ve şerit metni, ortak yazar ve dahili okuma ayı zorunludur. Başlıkların iki dilde aynı olması mümkündür.
 - Kaydetmek yayınlamak değildir. Kaydedilmiş taslak yalnız yetkili önizlemede görünür; yayın sonrasında taslağı düzenlemek ziyaretçinin son yayınını değiştirmez.
-- Kapak yer tutucusu korunur. 17 Kasım kullanıcı kararıyla ilk yayındaki sürekli numarasız başlık kararı değişti: isteğe bağlı ortak numara PO tarafından elle girilir; NULL eski kayıt numarasız görünür. Taslak ve yayın ayrı numara saklar. Gerçek kapak yükleme, numara otomasyonu ve kimlikle kitap seçimi/aynı kitabı başka aya atamama kontrolü sonraki işlerdir.
+- İsteğe bağlı ortak numarayı PO elle girer. NULL kayıt numarasız görünür. Taslak ve yayın ayrı numara saklar.
+- TR/EN ortak kapak tek başına taslak olarak kaydedilebilir. Metinler hazırsa kapaksız yayın yer tutucuyla görünür. Kapak kimliği taslak ve yayın revision’ında ayrı tutulur. [Kapak kullanım kılavuzu](ADMIN_GUIDE.md#ayın-kitabı-kapağı)
 - Güncel ay `Europe/Istanbul` ile seçilir. O ayın yayını yoksa açıklanmamış, bağlantısız görünüm kullanılır; önceki kitap güncel yerine gösterilmez ve gelecek ayın yayını erken görünmez. Tam gece yarısı/yıl geçişi kabulü ayrı iştir.
 
 ## Mimari ve ödünleşimler

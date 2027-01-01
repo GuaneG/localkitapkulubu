@@ -15,7 +15,7 @@ test("only selected published snapshots become current/past; an empty month neve
   const deps = { readReferences: async () => [{ period: "2026-10", revisionId: "past" }], readRevision: async () => ({ ...a, id: "past", period: "2026-10" }) };
   const home = await loadPublishedHome("en", new Date("2026-11-15T12:00:00Z"), deps);
   assert.equal(home.current, null);
-  assert.deepEqual(home.past, [{ revisionId: "past", period: "2026-10", title: "Book A", author: "Author A", band: "EN A", readingNumber: null }]);
+  assert.deepEqual(home.past, [{ revisionId: "past", period: "2026-10", title: "Book A", author: "Author A", band: "EN A", readingNumber: null, coverId: null, coverSrc: null }]);
   await assert.rejects(loadPublishedHome("tr", new Date(), { ...deps, readReferences: async () => { throw new Error("db unavailable"); } }), /db unavailable/);
   await assert.rejects(loadPublishedHome("tr", new Date("2026-11-15"), { ...deps, readRevision: async () => null }), /Published revision/);
 });
@@ -46,6 +46,25 @@ test("late A cache refill cannot replace B selected by the next fresh reference 
   assert.equal((await loadPublishedHome("tr", new Date("2026-11-15"), deps)).current?.readingNumber, 39);
   assert.equal((await loadPublishedHome("en", new Date("2026-11-15"), deps)).current?.title, "Book B");
   assert.equal((await loadPublishedHome("en", new Date("2026-11-15"), deps)).current?.readingNumber, 39);
+});
+
+test("public cover URL follows the selected immutable revision and legacy revisions keep the placeholder", async () => {
+  const coverA = "2c896abe-2051-4e41-9eca-5f31672823c6";
+  const coverB = "57dc3257-f58f-4fa8-a807-dd0d15d89e98";
+  const current = await loadPublishedHome("tr", new Date("2026-11-15"), {
+    readReferences: async () => [{ period: "2026-10", revisionId: "A" }, { period: "2026-11", revisionId: "B" }],
+    readRevision: async (id) => id === "A" ? { ...a, id, period: "2026-10", coverId: coverA } : { ...b, id, coverId: coverB },
+  });
+  assert.equal(current.current?.coverId, coverB);
+  assert.equal(current.current?.coverSrc, `/medya/ayin-kitabi/2026-11/${coverB}`);
+  assert.equal(current.past[0].coverId, coverA);
+  assert.equal(current.past[0].coverSrc, `/medya/ayin-kitabi/2026-10/${coverA}`);
+  const legacy = await loadPublishedHome("en", new Date("2026-11-15"), {
+    readReferences: async () => [{ period: "2026-10", revisionId: "legacy" }],
+    readRevision: async () => ({ ...a, id: "legacy", period: "2026-10" }),
+  });
+  assert.equal(legacy.past[0].coverId, null);
+  assert.equal(legacy.past[0].coverSrc, null);
 });
 
 test("cache failure reads the same selected revision from DB; DB failure remains an error", async () => {

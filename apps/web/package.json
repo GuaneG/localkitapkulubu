@@ -12,9 +12,12 @@
     "test:unit": "node --import tsx --test test/unit/*.test.ts",
     "test:integration": "node --conditions=react-server --import tsx --test --test-concurrency=1 test/integration/*.test.ts",
     "db:migrate": "node --conditions=react-server --import tsx scripts/migrate.ts",
+    "covers:cleanup": "node --conditions=react-server --import tsx scripts/cleanup-covers.ts",
     "admin:provision": "node --conditions=react-server --import tsx scripts/provision-admin.ts"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "3.1199.0",
+    "@aws-sdk/s3-request-presigner": "3.1199.0",
     "@next/env": "16.4.6",
     "better-auth": "1.7.24",
     "drizzle-orm": "0.45.4",
@@ -22,7 +25,8 @@
     "pg": "8.23.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "server-only": "0.0.1"
+    "server-only": "0.0.1",
+    "sharp": "0.35.5"
   },
   "devDependencies": {
     "@playwright/test": "1.64.1",
