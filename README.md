@@ -6,7 +6,7 @@ LOCAL. tek bir Next.js uygulaması olarak `apps/web` içinde çalışır. Ortak 
 
 ## Çalıştırma
 
-17 Kasım güvenlik güncellemesi: Next paket ailesi **16.4.6**, TypeScript-ESLint **8.73.0 → minimatch 11.0.8**. Kurulum pnpm kilidiyle sabittir; minimatch kapandı. Son audit ve açık esbuild/picomatch zincirleri [bağımlılık tesliminde](docs/DEPENDENCY_SECURITY_2026-11-17.md) kayıtlıdır. Bu kayıt deploy onayı veya sıfır bulgu iddiası değildir.
+1 Ocak 2027 bağımlılık taraması: `pnpm audit` yalnız **1 moderate `esbuild`** bildiriyor. Uyarı şema üretim aracı `drizzle-kit` zincirindeki eski sürümden geliyor ve kararlı düzeltmesi henüz yok. Next **16.4.6**, kurulum pnpm kilidiyle sabittir. [Esbuild zinciri ve 17 Kasım kaydı](docs/DEPENDENCY_SECURITY_2026-11-17.md). Bu kayıt deploy onayı değildir.
 
 17 Kasım admin arayüzü: giriş sonrası `/admin` ana menüsü; kayıtlı ay listesi, TR/EN sekmeli alanlar ve gerçek site şeridiyle anlık önizleme uygulanmıştır. Tamamen boş taslak reddedilir, kısmi içerik kaydedilebilir. Kullanım, kalıcı tasarım standardı, ortak bileşenler ve [yerel kabul sonuçları admin kılavuzundadır](docs/ADMIN_GUIDE.md#yerel-kabul--17-kasım-2026). Netlify/Neon ortamında yeni arayüzün kabulü ayrıca açıktır.
 
