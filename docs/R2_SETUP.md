@@ -10,6 +10,19 @@
 
 Uygulamanın public adresinde eski görselin CDN süresi en fazla beş dakika olarak yapılandırılır. Yeni yayın yeni görsel adresini hemen seçer. Daha önce halka açık olmuş görselin dışarı kopyalanması ve sağlayıcının ayrı transform cache’i işletim kabulünde ayrıca değerlendirilir. [Netlify CDN başlıkları](https://docs.netlify.com/build/caching/caching-overview/)
 
+## Kapak cache kontrolü
+
+2 Ocak 2027’de `6231359` ile Netlify staging üzerinde 7,9 MB JPEG yükleme, Sharp ile WebP dönüşümü, özel önizleme, TR/EN yayın ve kapak değiştirme doğrulandı. Aşağıdaki 31 Aralık ve 19 Kasım kayıtları o günkü durumu gösterir. Cache değişikliği ayrı bir deploy’da sınanacak.
+
+2 Ocak 2027. [Edge Function](../netlify/edge-functions/cover-cache.ts) repo kökündeki [varsayılan dizinden](https://docs.netlify.com/build/edge-functions/declarations/) yüklenir. Netlify base dizini repo kökü kalmalı. `pnpm test:unit` handler’ı doğrudan çağırır. Next.js tek başına Netlify routing katmanını çalıştırmaz.
+
+Yeni deploy için staging kabulü şu adımları içerir.
+
+1. Deploy özetinde `cover-cache` kaydını kontrol et. İzinli bir test kapağını temiz `/medya/ayin-kitabi/<ay>/<id>` adresinden iki kere aç. Yanıt WebP olmalı. Aynı edge konumunda ikinci isteğin cache hit olduğunu `Cache-Status` ile kontrol et.
+2. Aynı URL’ye iki farklı query ekle. Yönlendirmeyi takip etmeden her birinde boş gövdeli `307`, `no-store` ve query içermeyen aynı path’i doğrula. Takip edildiğinde sıcak cache’ten aynı görsel gelmeli. Function loglarında ve erişilebiliyorsa R2 ölçümünde ek origin okuması olmadığını kontrol et.
+3. Hem `/_next/image` hem `/.netlify/images` üzerinden yayımlı ve özel kapak kaynakları için `400`, boş gövde ve `no-store` bekle. Daha önce cache’e alınmış boyutu da kontrol et. Galeri ve Goodies’de gerçek resimler yüklenmeli.
+4. Değiştirilen eski kapağın temiz adresi 300 saniye sonra tekrar istendiğinde `404` ve `no-store` dönmeli. Taslakta kalan kapak en baştan kapalı olmalı. Query yönlendirmesi erişim yetkisi vermez.
+
 ## 31 Aralık 2026 — staging durumu
 
 Standard sınıfında, genel erişimi kapalı bir staging bucket’ı hazır. Uygulamanın S3 kimliği yalnız bu bucket için **Object Read & Write** yetkisine sahip. Yerel AWS CLI ile yazma, okuma, listeleme ve test nesnesini silme doğrulandı. Uygulama üzerinden gerçek staging kabulü bekliyor. [Cloudflare S3 erişimi](https://developers.cloudflare.com/r2/api/tokens/) · [AWS CLI ile R2](https://developers.cloudflare.com/r2/examples/aws/aws-cli/)
